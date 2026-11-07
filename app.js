@@ -482,8 +482,14 @@ function download(name, content, type) {
 }
 function readFile(f) {
   if (!f) return
+  if (/\.(pdf|docx?|odt|rtf|pages|xlsx?|pptx?|zip|png|jpe?g|gif|heic)$/i.test(f.name) || /^(image|audio|video)\//.test(f.type) || /pdf|word|officedocument|zip/.test(f.type))
+    return toast('Only plain-text files can be opened. For a PDF or Word file, copy its text and paste it here.')
   if (f.size > 5e6) return toast('File is larger than 5 MB')
-  f.text().then((t) => { $('input').value = t; onInput() })
+  f.text().then((t) => {
+    if (t.slice(0, 4096).includes('\u0000')) return toast("That file isn't plain text. Copy its text and paste it here.")
+    $('input').value = t
+    onInput()
+  })
 }
 const settingsChanged = () => { save(); run(); scheduleScan(200); glRender(); cloudRender() }
 
