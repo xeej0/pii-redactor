@@ -456,9 +456,21 @@ function pending() {
   return ''
 }
 
+// Not blocking like pending(), but worth knowing before sharing.
+function caveat() {
+  const text = $('input').value
+  if (!text.trim()) return ''
+  const aiOff = !state.engines.gliner || ['notdownloaded', 'error'].includes(gl.state)
+  if (!aiOff || (state.engines.cloud && cloud.result?.text === text)) return ''
+  if (!state.engines.rules) return 'No detection is on, so only your "Always redact" list is applied. Turn on the AI model above.'
+  return 'Only the rules have run, and they miss many names, companies and places. Turn on the AI model above for much better coverage.'
+}
+
 function updateNote() {
-  const note = pending()
+  const busy = pending()
+  const note = busy || caveat()
   $('outNote').hidden = !note
+  $('outNote').firstElementChild.hidden = !busy
   $('outNote').lastElementChild.textContent = note
   $('cloudScan').disabled = !$('input').value.trim() && !cloud.busy
 }
