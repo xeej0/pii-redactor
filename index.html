@@ -215,9 +215,9 @@ footer p{margin:0 0 6px}
   </section>
 
   <section class="card">
-    <div class="head"><h2>Redacted</h2><span class="sp"></span><span class="muted" id="total"></span></div>
+    <div class="head"><h2>Redacted</h2><span class="sp"></span><span class="muted" id="total" aria-live="polite"></span></div>
     <div class="note" id="outNote" hidden><span class="spin"></span><span></span></div>
-    <div class="out" id="output" aria-live="polite"></div>
+    <div class="out" id="output" role="region" aria-label="Redacted text" tabindex="0"></div>
     <div class="row">
       <button class="p" id="copy">Copy</button>
       <button id="download">Download .txt</button>
