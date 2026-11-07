@@ -554,7 +554,11 @@ ta.addEventListener('dragover', (e) => { e.preventDefault(); ta.classList.add('d
 ta.addEventListener('dragleave', () => ta.classList.remove('drop'))
 ta.addEventListener('drop', (e) => { if (e.dataTransfer.files.length) { e.preventDefault(); ta.classList.remove('drop'); readFile(e.dataTransfer.files[0]) } })
 $('sample').addEventListener('click', () => {
-  ta.value = `Defendant Acme Widgets, Inc. ("Acme"), by its attorneys, HARTWELL BRENNAN
+  if (ta.value.trim() && ta.value !== SAMPLE && !confirm('Replace your text with the sample?')) return
+  ta.value = SAMPLE
+  onInput()
+})
+const SAMPLE = `Defendant Acme Widgets, Inc. ("Acme"), by its attorneys, HARTWELL BRENNAN
 & COLE, LLP, responds as follows to Plaintiff's First Set of Interrogatories.
 
 These responses are based on information provided by Priya Raman, CFO of Defendant Acme.
@@ -567,8 +571,6 @@ White Plains, New York 10601
 (914) 555-0142
 TO: Tom Reyes, Esq., Attorney for Plaintiff, reyes@reyeslaw.com
 Ms. Raman's SSN on file is 219-09-9999; her passport number is 912803456.`
-  onInput()
-})
 
 const root = document.documentElement
 try { const th = localStorage.getItem('pii-theme'); if (th) root.dataset.theme = th } catch {}
