@@ -88,7 +88,18 @@ select,input[type=text],input[type=password],input[type=url]{font:inherit;font-w
 .fld input,.lists input{width:100%}
 textarea,.out{width:100%;min-height:360px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);color:var(--ink);font:14px/1.6 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;padding:12px;resize:vertical;white-space:pre-wrap;word-break:break-word;overflow:auto;unicode-bidi:plaintext}
 .out{max-height:70vh}
-@media (max-width:860px){textarea,.out{min-height:240px}}
+@media (max-width:860px){textarea,.out{min-height:240px}
+  .c-in{order:1}.c-out{order:2}.settings{order:3;scroll-margin-top:12px}.c-map{order:4}footer{order:5}
+  .out{max-height:55vh}}
+.jump{display:none;font-size:.85rem;font-weight:600}
+@media (max-width:860px){.jump{display:inline}}
+.more>summary{display:none}
+@media (max-width:860px){
+  .more>summary{display:flex;align-items:center;gap:8px;margin-top:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:var(--sunk);list-style:none;font-weight:400}
+  .more>summary::-webkit-details-marker{display:none}
+  .more>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);transition:transform .15s}
+  .more[open]>summary::after{transform:rotate(-135deg)}
+  .more>summary>span{display:flex;flex-direction:column;gap:2px;font-size:.92rem}}
 textarea:focus,select:focus,input:focus{outline:2px solid var(--accent);outline-offset:-1px}
 .empty{color:var(--muted);font-family:system-ui,sans-serif}
 mark{background:var(--hit);color:var(--hit-ink);border-radius:3px;padding:0 2px}
@@ -104,7 +115,7 @@ button.link{border:0;background:none;padding:0;color:var(--accent);font-weight:6
 button:focus-visible,.chip:focus-within,.eng:focus-within{outline:2px solid var(--accent);outline-offset:2px}
 .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;align-items:center}
 .muted{color:var(--muted);font-size:.85rem}
-.note{display:flex;gap:8px;align-items:center;font-size:.85rem;border-radius:9px;padding:7px 10px;margin:0 0 10px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-line)}
+.note{display:flex;gap:8px 12px;align-items:center;flex-wrap:wrap;font-size:.85rem;border-radius:9px;padding:7px 10px;margin:0 0 10px;background:var(--warn-soft);color:var(--warn);border:1px solid var(--warn-line)}
 .spin{width:12px;height:12px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:sp .8s linear infinite;flex:none}
 @keyframes sp{to{transform:rotate(1turn)}}
 @media (prefers-reduced-motion:reduce){.spin{animation:none}}
@@ -137,7 +148,7 @@ footer p{margin:0 0 6px}
 </header>
 
 <main>
-  <section class="card full" aria-label="Settings">
+  <section class="card full settings" id="settings" aria-label="Settings">
     <p class="sec"><span class="step">1</span>How to find it</p>
     <div class="engines">
       <label class="eng"><input type="checkbox" id="e-gliner"><div>
@@ -174,6 +185,8 @@ footer p{margin:0 0 6px}
       <p class="muted" style="margin:10px 0 0">Set-up takes about 10 minutes: <a href="https://github.com/xeej0/pii-redactor/blob/main/cloud/README.md" target="_blank" rel="noopener noreferrer">cloud/README.md</a>. The page only connects to <code>*.modal.run</code>.</p>
     </div>
 
+    <details class="more" id="more" open>
+    <summary><span><b>What to redact &amp; output</b> <span class="muted" id="moreSum"></span></span></summary>
     <p class="sec"><span class="step">2</span>What to redact <span class="sp"></span><button class="link" id="allOn">Select all</button><button class="link" id="allOff">Select none</button></p>
     <div class="groups" id="cats"></div>
 
@@ -197,10 +210,11 @@ footer p{margin:0 0 6px}
       <label class="f"><input type="checkbox" id="propagate"> Redact every other mention of found names and companies</label>
       <label class="f"><input type="checkbox" id="hl" checked> Highlight in preview</label>
     </div>
+    </details>
   </section>
 
-  <section class="card">
-    <div class="head"><h2>Original</h2><span class="sp"></span><span class="muted" id="inCount"></span></div>
+  <section class="card c-in">
+    <div class="head"><h2>Original</h2><span class="sp"></span><span class="muted" id="inCount"></span><a class="jump" href="#settings">Settings</a></div>
     <textarea id="input" spellcheck="false" aria-label="Text to redact" placeholder="Paste text here, or drop a .txt / .csv / .md / .json / .log file"></textarea>
     <div class="row">
       <button id="load">Open file</button>
@@ -214,9 +228,9 @@ footer p{margin:0 0 6px}
     </div>
   </section>
 
-  <section class="card">
+  <section class="card c-out">
     <div class="head"><h2>Redacted</h2><span class="sp"></span><span class="muted" id="total" aria-live="polite"></span></div>
-    <div class="note" id="outNote" hidden><span class="spin"></span><span></span></div>
+    <div class="note" id="outNote" hidden><span class="spin"></span><span class="nt"></span><button class="link" id="noteAct" hidden></button></div>
     <div class="out" id="output" role="region" aria-label="Redacted text" tabindex="0"></div>
     <div class="row">
       <button class="p" id="copy">Copy</button>
@@ -229,7 +243,7 @@ footer p{margin:0 0 6px}
     </div>
   </section>
 
-  <section class="card full">
+  <section class="card full c-map">
     <details id="mapBox">
       <summary>What was found <span class="muted" id="mapCount"></span></summary>
       <p class="muted bad">This table shows the original values. Don't share it alongside the redacted text.</p>

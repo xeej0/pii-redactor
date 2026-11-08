@@ -462,8 +462,8 @@ function caveat() {
   if (!text.trim()) return ''
   const aiOff = !state.engines.gliner || ['notdownloaded', 'error'].includes(gl.state)
   if (!aiOff || (state.engines.cloud && cloud.result?.text === text)) return ''
-  if (!state.engines.rules) return 'No detection is on, so only your "Always redact" list is applied. Turn on the AI model above.'
-  return 'Only the rules have run, and they miss many names, companies and places. Turn on the AI model above for much better coverage.'
+  if (!state.engines.rules) return 'No detection is on, so only your "Always redact" list is applied. Turn on the AI model.'
+  return 'Only the rules have run, and they miss many names, companies and places. ' + (state.engines.gliner && gl.state === 'notdownloaded' ? 'Download the AI model' : 'Turn on the AI model') + ' for much better coverage.'
 }
 
 function updateNote() {
@@ -471,7 +471,14 @@ function updateNote() {
   const note = busy || caveat()
   $('outNote').hidden = !note
   $('outNote').firstElementChild.hidden = !busy
-  $('outNote').lastElementChild.textContent = note
+  $('outNote').querySelector('.nt').textContent = note
+  // a one-tap fix for the caveat, since on phones the AI card is further down the page
+  const act = $('noteAct')
+  const canDownload = !busy && note && state.engines.gliner && gl.state === 'notdownloaded'
+  const canEnable = !busy && note && !state.engines.gliner
+  act.hidden = !(canDownload || canEnable)
+  act.textContent = canDownload ? 'Download AI model (146 MB)' : 'Turn on AI model'
+  act.dataset.do = canDownload ? 'download' : 'enable'
   $('cloudScan').disabled = !$('input').value.trim() && !cloud.busy
 }
 
@@ -503,7 +510,7 @@ function readFile(f) {
     onInput()
   })
 }
-const settingsChanged = () => { save(); run(); scheduleScan(200); glRender(); cloudRender() }
+const settingsChanged = () => { save(); run(); scheduleScan(200); glRender(); cloudRender(); moreSummary() }
 
 const chip = (c) => `<label class="chip"><input type="checkbox" data-id="${c.id}" ${state.on[c.id] ? 'checked' : ''}>${c.name} <span class="n" data-n="${c.id}"></span></label>`
 $('cats').innerHTML = [...new Set(CATS.map((c) => c.group))].map((g) => `<div class="grp"><span>${g}</span><div class="chips">${CATS.filter((c) => c.group === g).map(chip).join('')}</div></div>`).join('')
@@ -524,6 +531,21 @@ for (const k of ['rules', 'gliner', 'cloud']) {
   })
 }
 $('g-download').addEventListener('click', (e) => { e.preventDefault(); glDownload() })
+$('noteAct').addEventListener('click', () => {
+  if ($('noteAct').dataset.do === 'download') return glDownload()
+  $('e-gliner').checked = true
+  $('e-gliner').dispatchEvent(new Event('change'))
+})
+
+// Phones: the text comes first and the category and output options fold away.
+const narrow = matchMedia('(max-width: 860px)')
+const fold = () => { $('more').open = !narrow.matches }
+fold()
+narrow.addEventListener('change', fold)
+function moreSummary() {
+  const on = CATS.filter((c) => state.on[c.id]).length
+  $('moreSum').textContent = `${on} of ${CATS.length} types on · ${$('mode').selectedOptions[0].textContent.replace(/ \(.*/, '')} · ${$('sensitivity').selectedOptions[0].textContent.replace(/ \(.*/, '')} sensitivity`
+}
 $('r-status').textContent = state.engines.rules ? 'On' : 'Off'
 $('c-url').value = cloud.url
 $('c-token').value = cloud.token
@@ -539,7 +561,7 @@ $('sensitivity').addEventListener('change', (e) => { state.sensitivity = e.targe
 $('propagate').checked = state.propagate
 $('propagate').addEventListener('change', (e) => { state.propagate = e.target.checked; settingsChanged() })
 $('mode').value = state.mode
-$('mode').addEventListener('change', (e) => { state.mode = e.target.value; save(); run() })
+$('mode').addEventListener('change', (e) => { state.mode = e.target.value; save(); run(); moreSummary() })
 $('input').addEventListener('input', onInput)
 for (const id of ['custom', 'allow']) $(id).addEventListener('input', run)
 $('hl').addEventListener('change', run)
@@ -602,4 +624,5 @@ $('theme').addEventListener('click', () => {
 if (state.engines.gliner) { gl.state = 'loading'; glWorker().postMessage({ type: 'load', onlyIfCached: true, labels: aiLabels() }) }
 glRender()
 cloudRender()
+moreSummary()
 run()
