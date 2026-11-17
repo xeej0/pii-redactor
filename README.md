@@ -34,6 +34,7 @@ span decoding to JavaScript.
 
 - `index.html`, `app.js`: page, rules, merging, repeats and redaction.
 - `gliner2.js`, `worker.js`: the AI model in a Web Worker (download, checksum check, cache, inference).
+- `model-cache.js`: where the model is stored in the browser; shared by the page and the worker so the page can check for or remove it without starting the worker.
 - `model/g2pii-v1/`: the exported model in 24 MB pieces, `manifest.json` lists them with a SHA-256.
 - `presidio.js`, `presidio-data.js`, `common-words.js` (wordfreq, CC BY-SA 4.0).
 - `csv.js`: CSV writer for the redaction key, with formula-injection guarding.
