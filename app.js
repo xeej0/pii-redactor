@@ -1,6 +1,7 @@
 import { analyze as presidio } from './presidio.js'
 import COMMON from './common-words.js'
 import { toCSV } from './csv.js'
+import { isModelCached, deleteModelCaches } from './model-cache.js'
 
 const $ = (id) => document.getElementById(id)
 
@@ -137,7 +138,6 @@ function glWorker() {
       gl.hits = m.ents.map((e) => ({ start: e.start, end: e.end, cat: AI_CAT[e.label] || 'ids', source: 'gliner', score: e.score, detail: e.label }))
       run()
     } else if (m.type === 'error') { gl.retry = ['downloading', 'loading'].includes(gl.state); gl.state = 'error'; gl.error = 'Error: ' + m.message }
-    else if (m.type === 'forgot') { toast('AI model removed from this browser') }
     glRender()
   }
   w.onerror = (e) => { gl.state = 'error'; gl.error = 'Error: ' + (e.message || 'could not start the AI model'); glRender() }
@@ -527,7 +527,7 @@ for (const k of ['rules', 'gliner', 'cloud']) {
   el.checked = state.engines[k]
   el.addEventListener('change', () => {
     state.engines[k] = el.checked
-    if (k === 'gliner' && el.checked && (gl.state === 'off' || gl.state === 'error')) glWorker().postMessage({ type: 'load', onlyIfCached: true, labels: aiLabels() })
+    if (k === 'gliner' && el.checked && (gl.state === 'off' || gl.state === 'error')) glOpenIfCached()
     if (k === 'rules') $('r-status').textContent = el.checked ? 'On' : 'Off'
     settingsChanged()
   })
@@ -589,9 +589,15 @@ $('dlMap').addEventListener('click', () => {
 $('clear').addEventListener('click', () => { $('input').value = ''; onInput(); $('input').focus() })
 $('load').addEventListener('click', () => $('file').click())
 $('file').addEventListener('change', (e) => { readFile(e.target.files[0]); e.target.value = '' })
-$('forget').addEventListener('click', () => {
-  gl.worker?.postMessage({ type: 'forget' })
-  setTimeout(() => { gl.worker?.terminate(); gl.worker = null; gl.hits = null; gl.forKey = null; gl.state = 'notdownloaded'; $('forget').hidden = true; glRender(); run() }, 300)
+// Stop the worker first (it may be mid-scan), then delete the stored model from the page itself.
+// Asking the worker to delete it raced with terminating it, and could leave the model on disk.
+$('forget').addEventListener('click', async () => {
+  gl.worker?.terminate()
+  Object.assign(gl, { worker: null, hits: null, forKey: null, state: 'notdownloaded' })
+  $('forget').hidden = true
+  glRender(); run()
+  await deleteModelCaches()
+  toast((await isModelCached()) ? 'Could not remove the AI model. Clear this site\'s data in your browser settings.' : 'AI model removed from this browser')
 })
 const ta = $('input')
 ta.addEventListener('dragover', (e) => { e.preventDefault(); ta.classList.add('drop') })
@@ -624,8 +630,17 @@ $('theme').addEventListener('click', () => {
   try { localStorage.setItem('pii-theme', root.dataset.theme) } catch {}
 })
 
-// Open the AI model straight away if it's already downloaded; otherwise offer the download.
-if (state.engines.gliner) { gl.state = 'loading'; glWorker().postMessage({ type: 'load', onlyIfCached: true, labels: aiLabels() }) }
+// Open the AI model straight away if it's already downloaded; otherwise offer the download
+// without starting the worker (which would fetch the AI runtime for nothing).
+function glOpenIfCached() {
+  gl.state = 'loading'
+  isModelCached().then((yes) => {
+    if (yes) glWorker().postMessage({ type: 'load', onlyIfCached: true, labels: aiLabels() })
+    else if (gl.state === 'loading') gl.state = 'notdownloaded'
+    glRender()
+  })
+}
+if (state.engines.gliner) glOpenIfCached()
 glRender()
 cloudRender()
 moreSummary()

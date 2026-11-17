@@ -4,10 +4,7 @@
 import * as ort from './vendor/ort.wasm.min.mjs'
 import { Tokenizer } from './vendor/tokenizers.min.mjs'
 import { Gliner2 } from './gliner2.js'
-
-const BASE = new URL('./model/g2pii-v1/', import.meta.url).href
-const CACHE = 'gliner2-pii-v2'
-const OLD_CACHES = ['gliner2-pii-q4-v1'] // earlier 470 MB model: removed to free space
+import { MODEL_BASE as BASE, MODEL_CACHE as CACHE, OLD_CACHES, openModelCache as openCache, isModelCached as isCached } from './model-cache.js'
 
 ort.env.logLevel = 'error'
 ort.env.wasm.wasmPaths = new URL('./vendor/', import.meta.url).href
@@ -16,9 +13,6 @@ ort.env.wasm.numThreads = self.crossOriginIsolated ? Math.min(4, Math.max(1, (na
 let model = null
 let loading = null
 
-async function openCache() {
-  try { return await caches.open(CACHE) } catch { return null }
-}
 async function cleanup() {
   for (const c of OLD_CACHES) { try { await caches.delete(c) } catch { /* ignore */ } }
 }
@@ -30,16 +24,6 @@ async function getManifest(cache) {
   const res = await fetch(url, { cache: 'no-store' })
   if (!res.ok) throw new Error('Could not get the model manifest (' + res.status + ')')
   return res.json()
-}
-
-async function isCached() {
-  const c = await openCache()
-  if (!c) return false
-  const m = await c.match(BASE + 'manifest.json')
-  if (!m) return false
-  const { parts } = await m.json()
-  for (const f of ['tokenizer.json', 'tokenizer_config.json', ...parts]) if (!(await c.match(BASE + f))) return false
-  return true
 }
 
 // fetch() and body reads reject with a bare "network error" when the connection drops
@@ -123,7 +107,6 @@ async function handle(data) {
   if (data.type === 'predict' && data.id < newest) return
   try {
     if (data.type === 'load') await load(post, data.onlyIfCached, data.labels)
-    else if (data.type === 'forget') { await caches.delete(CACHE); await cleanup(); post({ type: 'forgot' }) }
     else if (data.type === 'predict') {
       const m = await load(post, false, data.labels)
       if (m.labels.join('\n') !== data.labels.join('\n')) m.setLabels(data.labels)
