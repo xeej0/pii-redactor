@@ -12,7 +12,7 @@
 <style>
 :root{--bg:#f5f6f8;--panel:#fff;--sunk:#f0f2f5;--ink:#14171c;--muted:#5b6474;--line:#e1e5eb;--line2:#cfd5de;--accent:#2b67d8;--accent-ink:#fff;--accent-soft:#e8f0fd;
   --hit:#ffe08a;--hit-ink:#14171c;--hit-ai:#cdeec5;--hit-cloud:#e3d7ff;--hit-rep:#cfe0ff;
-  --ok:#1b7f45;--ok-soft:#e3f5ea;--warn:#9a5b00;--warn-soft:#fff4dc;--warn-line:#f0d08a;--bad:#c42b2b;
+  --ok:#16703c;--ok-soft:#e3f5ea;--warn:#9a5b00;--warn-soft:#fff4dc;--warn-line:#f0d08a;--bad:#c42b2b;
   --shadow:0 1px 2px rgba(16,24,40,.05),0 1px 3px rgba(16,24,40,.06);color-scheme:light}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#121418;--panel:#1a1e24;--sunk:#14171c;--ink:#eef1f5;--muted:#9aa3b2;--line:#2b313b;--line2:#3a424f;--accent:#6ea8ff;--accent-ink:#0b1220;--accent-soft:#1c2a40;
   --hit:#6b5410;--hit-ink:#fff3c4;--hit-ai:#1f4a2b;--hit-cloud:#3b2c66;--hit-rep:#1f3b6b;
@@ -45,8 +45,8 @@ main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);pad
 .card h2{font-size:1rem;margin:0;display:flex;align-items:center;gap:8px}
 .head{display:flex;align-items:center;gap:10px;margin:0 0 10px;flex-wrap:wrap}
 .step{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:.78rem;font-weight:700;flex:none}
-.sec{font-size:.76rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;display:flex;gap:10px;align-items:center}
-.sec:first-child{margin-top:0}
+.card .sec{font-size:.76rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);margin:18px 0 8px;display:flex;gap:10px;align-items:center}
+.card .sec:first-child{margin-top:0}
 .engines{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
 @media (max-width:980px){.engines{grid-template-columns:minmax(0,1fr)}}
 .eng{position:relative;border:1px solid var(--line);border-radius:12px;padding:12px;background:var(--sunk);display:flex;gap:10px;align-items:flex-start;cursor:pointer;transition:border-color .15s,background .15s}
@@ -144,25 +144,25 @@ footer p{margin:0 0 6px}
   </div>
   <span class="sp"></span>
   <span class="pill ok" id="privacy"><i></i><span>On this device. Nothing is uploaded.</span></span>
-  <button id="theme" class="icon" title="Switch light or dark" aria-label="Switch light or dark theme"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
+  <button id="theme" class="icon" title="Dark mode" aria-label="Dark mode" aria-pressed="false"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
 </header>
 
 <main>
   <section class="card full settings" id="settings" aria-label="Settings">
-    <p class="sec"><span class="step">1</span>How to find it</p>
+    <h2 class="sec"><span class="step">1</span>How to find it</h2>
     <div class="engines">
-      <label class="eng"><input type="checkbox" id="e-gliner"><div>
-        <b><span class="sw ai"></span>AI model <span class="badge">Recommended</span><span class="badge ok">On device</span></b>
-        <div class="d">Reads the text like a person: names, companies, law firms, addresses, cities, IDs, even without obvious patterns. One-time 146 MB download, then works offline.</div>
-        <div class="st" id="g-status">Off</div><div class="bar" id="g-bar" hidden><i></i></div>
+      <label class="eng"><input type="checkbox" id="e-gliner" aria-labelledby="t-gliner" aria-describedby="d-gliner g-status"><div>
+        <b id="t-gliner"><span class="sw ai"></span>AI model <span class="badge">Recommended</span> <span class="badge ok">On device</span></b>
+        <div class="d" id="d-gliner">Reads the text like a person: names, companies, law firms, addresses, cities, IDs, even without obvious patterns. One-time 146 MB download, then works offline.</div>
+        <div class="st" id="g-status">Off</div><div class="bar" id="g-bar" hidden role="progressbar" aria-label="AI model download" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div>
         <button class="p" id="g-download" hidden style="margin-top:8px">Download AI model (146 MB)</button></div></label>
-      <label class="eng"><input type="checkbox" id="e-rules"><div>
-        <b><span class="sw"></span>Rule backstop <span class="badge ok">On device</span></b>
-        <div class="d">Exact patterns and Microsoft Presidio's 52 recognizers with checksums: cards, SSNs, IBANs, passports, phones, "LLP / P.C. / Inc." names. Instant.</div>
+      <label class="eng"><input type="checkbox" id="e-rules" aria-labelledby="t-rules" aria-describedby="d-rules r-status"><div>
+        <b id="t-rules"><span class="sw"></span>Rule backstop <span class="badge ok">On device</span></b>
+        <div class="d" id="d-rules">Exact patterns and Microsoft Presidio's 52 recognizers with checksums: cards, SSNs, IBANs, passports, phones, "LLP / P.C. / Inc." names. Instant.</div>
         <div class="st" id="r-status">On</div></div></label>
-      <label class="eng cloud"><input type="checkbox" id="e-cloud"><div>
-        <b><span class="sw cloud"></span>Cloud GPU <span class="badge warn">Sends text</span><span class="badge warn">Costs money</span></b>
-        <div class="d">A bigger AI on your own Modal account: the full GLiNER2 model plus an open LLM (Qwen3 14B) that rereads everything. Only runs when you press Cloud scan.</div>
+      <label class="eng cloud"><input type="checkbox" id="e-cloud" aria-labelledby="t-cloud" aria-describedby="d-cloud c-state"><div>
+        <b id="t-cloud"><span class="sw cloud"></span>Cloud GPU <span class="badge warn">Sends text</span> <span class="badge warn">Costs money</span></b>
+        <div class="d" id="d-cloud">A bigger AI on your own Modal account: the full GLiNER2 model plus an open LLM (Qwen3 14B) that rereads everything. Only runs when you press Cloud scan.</div>
         <div class="st" id="c-state">Off</div></div></label>
     </div>
 
@@ -187,10 +187,10 @@ footer p{margin:0 0 6px}
 
     <details class="more" id="more" open>
     <summary><span><b>What to redact &amp; output</b> <span class="muted" id="moreSum"></span></span></summary>
-    <p class="sec"><span class="step">2</span>What to redact <span class="sp"></span><button class="link" id="allOn">Select all</button><button class="link" id="allOff">Select none</button></p>
+    <h2 class="sec"><span class="step">2</span>What to redact <span class="sp"></span><button class="link" id="allOn">Select all</button><button class="link" id="allOff">Select none</button></h2>
     <div class="groups" id="cats"></div>
 
-    <p class="sec"><span class="step">3</span>Output</p>
+    <h2 class="sec"><span class="step">3</span>Output</h2>
     <div class="optrow">
       <label class="f">Replace with
         <select id="mode">
@@ -230,7 +230,7 @@ footer p{margin:0 0 6px}
 
   <section class="card c-out">
     <div class="head"><h2>Redacted</h2><span class="sp"></span><span class="muted" id="total" aria-live="polite"></span></div>
-    <div class="note" id="outNote" hidden><span class="spin"></span><span id="outNoteText"></span><button class="link" id="noteAct" hidden></button></div>
+    <div class="note" id="outNote" role="status" hidden><span class="spin"></span><span id="outNoteText"></span><button class="link" id="noteAct" hidden></button></div>
     <div class="out" id="output" role="region" aria-label="Redacted text" tabindex="0"></div>
     <div class="row">
       <button class="p" id="copy">Copy</button>

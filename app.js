@@ -106,7 +106,10 @@ function glStatus(html, cls = '', pct = null) {
   s.className = 'st ' + cls
   s.innerHTML = html
   $('g-bar').hidden = pct === null
-  if (pct !== null) $('g-bar').firstElementChild.style.width = Math.round(pct * 100) + '%'
+  if (pct !== null) {
+    $('g-bar').firstElementChild.style.width = Math.round(pct * 100) + '%'
+    $('g-bar').setAttribute?.('aria-valuenow', String(Math.round(pct * 100)))
+  }
 }
 function glRender() {
   updateNote()
@@ -647,11 +650,15 @@ TO: Tom Reyes, Esq., Attorney for Plaintiff, reyes@reyeslaw.com
 Ms. Raman's SSN on file is 219-09-9999; her passport number is 912803456.`
 
 const root = document.documentElement
+const isDark = () => (root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches)
+// the button is a toggle for dark mode, so screen readers hear whether it is on
+const themeRender = () => $('theme').setAttribute?.('aria-pressed', String(isDark()))
 try { const th = localStorage.getItem('pii-theme'); if (th) root.dataset.theme = th } catch {}
+themeRender()
 $('theme').addEventListener('click', () => {
-  const dark = root.dataset.theme ? root.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches
-  root.dataset.theme = dark ? 'light' : 'dark'
+  root.dataset.theme = isDark() ? 'light' : 'dark'
   try { localStorage.setItem('pii-theme', root.dataset.theme) } catch {}
+  themeRender()
 })
 
 // Open the AI model straight away if it's already downloaded; otherwise offer the download
