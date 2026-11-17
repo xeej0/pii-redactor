@@ -28,7 +28,16 @@ async function getManifest(cache) {
 
 // fetch() and body reads reject with a bare "network error" when the connection drops
 const INTERRUPTED = 'Download interrupted. Check your connection and press Download AI model to retry.'
+const STALLED = 'The download stalled. Check your connection and press Download AI model to retry.'
+const STALL_MS = 30000 // no bytes for this long counts as a stalled connection
 const net = (p) => p.catch(() => { throw new Error(INTERRUPTED) })
+
+// Rejects if `p` hasn't settled within STALL_MS, and aborts the whole download.
+function guard(p, ctrl) {
+  let t
+  const stall = new Promise((_, reject) => { t = setTimeout(() => { ctrl.abort(); reject(new Error(STALLED)) }, STALL_MS) })
+  return Promise.race([net(p), stall]).finally(() => clearTimeout(t))
+}
 
 async function download(post) {
   const cache = await openCache()
@@ -38,32 +47,41 @@ async function download(post) {
   let total = manifest.bytes + 4.5e6
   const report = () => post({ type: 'status', state: 'downloading', done: Object.values(got).reduce((a, b) => a + b, 0), total })
   const out = {}
-  // up to 3 files at a time
+  // up to 3 files at a time; the first failure stops the others instead of letting them
+  // keep downloading in the background
   const queue = [...files]
+  const ctrl = new AbortController()
+  let failed = null
   await Promise.all([0, 1, 2].map(async () => {
-    for (let f; (f = queue.shift());) {
-      const url = BASE + f
-      const hit = cache && (await cache.match(url))
-      if (hit) { out[f] = new Uint8Array(await hit.arrayBuffer()); got[f] = out[f].length; report(); continue }
-      const res = await net(fetch(url))
-      if (!res.ok) throw new Error(`Download failed (${res.status}) for ${f}`)
-      const reader = res.body.getReader()
-      const chunks = []
-      got[f] = 0
-      for (;;) {
-        const { done, value } = await net(reader.read())
-        if (done) break
-        chunks.push(value); got[f] += value.length
-        if (chunks.length % 30 === 0) report()
+    try {
+      for (let f; !failed && (f = queue.shift());) {
+        const url = BASE + f
+        const hit = cache && (await cache.match(url))
+        if (hit) { out[f] = new Uint8Array(await hit.arrayBuffer()); got[f] = out[f].length; report(); continue }
+        const res = await guard(fetch(url, { signal: ctrl.signal }), ctrl)
+        if (!res.ok) throw new Error(`The AI model download failed (server error ${res.status}). Press Download AI model to retry.`)
+        const reader = res.body.getReader()
+        const chunks = []
+        got[f] = 0
+        for (;;) {
+          const { done, value } = await guard(reader.read(), ctrl)
+          if (done) break
+          chunks.push(value); got[f] += value.length
+          if (chunks.length % 30 === 0) report()
+        }
+        const buf = new Uint8Array(got[f])
+        let o = 0
+        for (const c of chunks) { buf.set(c, o); o += c.length }
+        out[f] = buf
+        report()
+        if (cache) { try { await cache.put(url, new Response(buf)) } catch { /* storage full: still works this session */ } }
       }
-      const buf = new Uint8Array(got[f])
-      let o = 0
-      for (const c of chunks) { buf.set(c, o); o += c.length }
-      out[f] = buf
-      report()
-      if (cache) { try { await cache.put(url, new Response(buf)) } catch { /* storage full: still works this session */ } }
+    } catch (e) {
+      failed ??= e // keep the first, real cause rather than the others' "interrupted"
+      ctrl.abort()
     }
   }))
+  if (failed) throw failed
   const model = new Uint8Array(manifest.bytes)
   let o = 0
   for (const p of manifest.parts) { model.set(out[p], o); o += out[p].length }

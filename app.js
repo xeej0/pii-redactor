@@ -137,7 +137,7 @@ function glWorker() {
       gl.state = 'ready'; gl.ms = m.ms; gl.forKey = gl.pendingKey
       gl.hits = m.ents.map((e) => ({ start: e.start, end: e.end, cat: AI_CAT[e.label] || 'ids', source: 'gliner', score: e.score, detail: e.label }))
       run()
-    } else if (m.type === 'error') { gl.retry = ['downloading', 'loading'].includes(gl.state); gl.state = 'error'; gl.error = 'Error: ' + m.message }
+    } else if (m.type === 'error') { gl.retry = ['downloading', 'loading'].includes(gl.state); gl.state = 'error'; gl.error = m.message }
     glRender()
   }
   w.onerror = (e) => { gl.state = 'error'; gl.error = 'Error: ' + (e.message || 'could not start the AI model'); glRender() }
