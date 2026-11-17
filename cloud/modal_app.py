@@ -106,6 +106,7 @@ class Scanner:
 @modal.asgi_app()
 def web():
     import hmac
+    import math
     import time
 
     from fastapi import FastAPI, HTTPException, Request
@@ -133,21 +134,43 @@ def web():
     @api.post("/scan")
     async def scan(req: Request):
         check(req)
+        # Refuse oversized bodies before reading them into memory (JSON needs at most 6 bytes a character).
+        try:
+            size = int(req.headers.get("content-length", "0"))
+        except ValueError:
+            raise HTTPException(400, "Bad Content-Length header")
+        if size > MAX_CHARS * 6 + 10_000:
+            raise HTTPException(413, f"Text is longer than {MAX_CHARS:,} characters")
         now = time.time()
         recent[:] = [t for t in recent if now - t < 3600]
         if len(recent) >= 120:
             raise HTTPException(429, "More than 120 scans in the last hour; try again later")
-        body = await req.json()
+        try:
+            body = await req.json()
+        except ValueError:
+            raise HTTPException(400, "The request body must be JSON")
+        if not isinstance(body, dict):
+            raise HTTPException(400, "The request body must be a JSON object")
         text, cats = body.get("text"), body.get("cats")
         if not isinstance(text, str) or not text.strip():
             raise HTTPException(400, "No text")
         if len(text) > MAX_CHARS:
             raise HTTPException(413, f"Text is longer than {MAX_CHARS:,} characters")
-        if not isinstance(cats, list) or not all(isinstance(c, str) for c in cats):
+        if not isinstance(cats, list) or len(cats) > 50 or not all(isinstance(c, str) for c in cats):
             raise HTTPException(400, "cats must be a list of category ids")
-        threshold = min(0.9, max(0.1, float(body.get("threshold", 0.35))))
+        threshold = body.get("threshold", 0.35)
+        if isinstance(threshold, bool) or not isinstance(threshold, (int, float)) or not math.isfinite(threshold):
+            raise HTTPException(400, "threshold must be a number")
+        use_llm = body.get("llm", True)
+        if not isinstance(use_llm, bool):
+            raise HTTPException(400, "llm must be true or false")
         recent.append(now)
-        return await Scanner().scan.remote.aio(text, [c for c in cats if c in review.CATEGORIES], threshold, bool(body.get("llm", True)))
+        try:
+            return await Scanner().scan.remote.aio(text, [c for c in cats if c in review.CATEGORIES], min(0.9, max(0.1, float(threshold))), use_llm)
+        except Exception as e:  # noqa: BLE001
+            # Log only the error type: a message or traceback could quote the document.
+            print("scan failed:", type(e).__name__)
+            raise HTTPException(502, "The GPU scan failed. Try again; if it keeps failing, check the app's logs in Modal.") from None
 
     return api
 
