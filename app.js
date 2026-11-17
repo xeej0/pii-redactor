@@ -510,7 +510,12 @@ function onInput() {
 
 // ---------- UI wiring ----------
 function save() { try { localStorage.setItem('pii-opts-v2', JSON.stringify({ on: state.on, mode: state.mode, sensitivity: state.sensitivity, propagate: state.propagate, engines: state.engines })) } catch {} }
-function toast(msg) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), 1800) }
+// Stays up long enough to read: about 2 s plus 50 ms a character, at most 7 s.
+function toast(msg) {
+  const t = $('toast')
+  t.textContent = msg; t.classList.add('on')
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('on'), Math.min(7000, 2000 + msg.length * 50))
+}
 function download(name, content, type) {
   const a = document.createElement('a')
   a.href = URL.createObjectURL(new Blob([content], { type }))
@@ -521,11 +526,15 @@ function readFile(f) {
   if (/\.(pdf|docx?|odt|rtf|pages|xlsx?|pptx?|zip|png|jpe?g|gif|heic)$/i.test(f.name) || /^(image|audio|video)\//.test(f.type) || /pdf|word|officedocument|zip/.test(f.type))
     return toast('Only plain-text files can be opened. For a PDF or Word file, copy its text and paste it here.')
   if (f.size > 5e6) return toast('File is larger than 5 MB')
-  f.text().then((t) => {
+  f.arrayBuffer().then((buf) => {
+    // Files saved by older Windows tools are often Windows-1252, not UTF-8; decoding them as
+    // UTF-8 turned every accented letter or curly quote into a replacement character.
+    let t
+    try { t = new TextDecoder('utf-8', { fatal: true }).decode(buf) } catch { t = new TextDecoder('windows-1252').decode(buf) }
     if (t.slice(0, 4096).includes('\u0000')) return toast("That file isn't plain text. Copy its text and paste it here.")
-    $('input').value = t
+    $('input').value = t.replace(/^\uFEFF/, '') // drop a byte-order mark
     onInput()
-  })
+  }).catch(() => toast('Could not read that file. It may have been moved, or the browser blocked it.'))
 }
 const settingsChanged = () => { save(); run(); scheduleScan(200); glRender(); cloudRender(); moreSummary() }
 
@@ -585,14 +594,14 @@ $('input').addEventListener('input', onInput)
 for (const id of ['custom', 'allow']) $(id).addEventListener('input', run)
 $('hl').addEventListener('change', run)
 $('copy').addEventListener('click', async () => {
-  if (!$('input').value) return toast('Nothing to copy yet. Paste some text first.')
+  if (!$('input').value.trim()) return toast('Nothing to copy yet. Paste some text first.')
   const p = pending()
   if (p && !confirm(p + '\n\nCopy the current result anyway?')) return
   try { await navigator.clipboard.writeText(last.plain); toast('Copied redacted text') }
   catch { const r = document.createRange(); r.selectNodeContents($('output')); getSelection().removeAllRanges(); getSelection().addRange(r); toast('Press Ctrl+C to copy') }
 })
 $('download').addEventListener('click', () => {
-  if (!$('input').value) return toast('Nothing to download yet. Paste some text first.')
+  if (!$('input').value.trim()) return toast('Nothing to download yet. Paste some text first.')
   const p = pending()
   if (!p || confirm(p + '\n\nDownload the current result anyway?')) download('redacted.txt', last.plain, 'text/plain')
 })
