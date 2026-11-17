@@ -482,8 +482,9 @@ function caveat() {
   if (!text.trim()) return ''
   const aiOff = !state.engines.gliner || ['notdownloaded', 'error'].includes(gl.state)
   if (!aiOff || (state.engines.cloud && cloud.result?.text === text)) return ''
-  if (!state.engines.rules) return 'No detection is on, so only your "Always redact" list is applied. Turn on the AI model.'
-  return 'Only the rules have run, and they miss many names, companies and places. ' + (state.engines.gliner && gl.state === 'notdownloaded' ? 'Download the AI model' : 'Turn on the AI model') + ' for much better coverage.'
+  const fix = state.engines.gliner && gl.state === 'notdownloaded' ? 'Download the AI model' : 'Turn on the AI model'
+  if (!state.engines.rules) return `No detection has run, so only your "Always redact" list is applied. ${fix}.`
+  return `Only the rules have run, and they miss many names, companies and places. ${fix} for much better coverage.`
 }
 
 function updateNote() {
