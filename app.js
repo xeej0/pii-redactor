@@ -28,6 +28,8 @@ const CAT = Object.fromEntries(CATS.map((c) => [c.id, c]))
 const AI_CAT = Object.fromEntries(CATS.flatMap((c) => c.ai.map((l) => [l, c.id])))
 const SOURCE_NAME = { patterns: 'Rules', presidio: 'Rules (Presidio)', gliner: 'AI', 'cloud-gliner': 'Cloud AI', 'cloud-llm': 'Cloud LLM reviewer', custom: 'Your list', repeat: 'Repeat of a found name' }
 const SENSITIVITY = { balanced: 0.5, high: 0.35, max: 0.2 }
+const SENS_NAME = { balanced: 'Balanced', high: 'High', max: 'Maximum' }
+const MODE_NAME = { label: 'Labels', block: 'Black bars', mask: 'Partial mask', generic: '[REDACTED]' }
 
 // ---------- rules 1: built-in patterns ----------
 function luhn(d) {
@@ -471,7 +473,7 @@ function updateNote() {
   const note = busy || caveat()
   $('outNote').hidden = !note
   $('outNote').firstElementChild.hidden = !busy
-  $('outNote').querySelector('.nt').textContent = note
+  $('outNoteText').textContent = note
   // a one-tap fix for the caveat, since on phones the AI card is further down the page
   const act = $('noteAct')
   const canDownload = !busy && note && state.engines.gliner && gl.state === 'notdownloaded'
@@ -541,10 +543,12 @@ $('noteAct').addEventListener('click', () => {
 const narrow = matchMedia('(max-width: 860px)')
 const fold = () => { $('more').open = !narrow.matches }
 fold()
-narrow.addEventListener('change', fold)
+// Safari before 14 only has the older addListener
+if (narrow.addEventListener) narrow.addEventListener('change', fold)
+else narrow.addListener?.(fold)
 function moreSummary() {
   const on = CATS.filter((c) => state.on[c.id]).length
-  $('moreSum').textContent = `${on} of ${CATS.length} types on · ${$('mode').selectedOptions[0].textContent.replace(/ \(.*/, '')} · ${$('sensitivity').selectedOptions[0].textContent.replace(/ \(.*/, '')} sensitivity`
+  $('moreSum').textContent = `${on} of ${CATS.length} types on · ${MODE_NAME[state.mode] || 'Labels'} · ${SENS_NAME[state.sensitivity] || 'High'} sensitivity`
 }
 $('r-status').textContent = state.engines.rules ? 'On' : 'Off'
 $('c-url').value = cloud.url
