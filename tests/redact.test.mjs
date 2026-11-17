@@ -129,3 +129,22 @@ test('redaction-key.csv download neutralizes a formula in the original text', as
   assert.match(content, /^replacement,type,original,found_by\n/)
   assert.ok(content.includes(`"'=cmd|""/c calc""!A1"`), content)
 })
+
+test('malformed cloud spans are ignored and well-formed ones still apply', async () => {
+  const text = 'Signed by Wen Liang on the form'
+  const start = text.indexOf('Wen Liang'), end = start + 'Wen Liang'.length
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ spans: [
+    null, { start: -5, end: 3, cat: 'name', text: 'x' }, { start: 4, end: 2, cat: 'name', text: 'x' }, { start: '1', end: 9, cat: 'name', text: 'x' },
+    { start: 0, end: 6, cat: 'name' }, { start, end, cat: 'name', text: 'Wen Liang', source: '<img src=x onerror=alert(1)>' },
+  ] }) })
+  el('e-cloud').checked = true; el('e-cloud').fire('change')
+  el('c-url').value = 'https://me--pii-redactor-web.modal.run'; el('c-url').fire('input')
+  el('c-token').value = 'x'.repeat(32); el('c-token').fire('input')
+  el('c-ack').checked = true; el('c-ack').fire('change')
+  el('input').value = text
+  el('cloudScan').fire('click')
+  await tick(); await tick()
+  const out = await redact(text)
+  assert.equal(out, 'Signed by [NAME_1] on the form')
+  assert.ok(!el('map').innerHTML.includes('<img'), 'source name must not reach the table as HTML')
+})

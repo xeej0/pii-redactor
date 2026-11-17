@@ -164,7 +164,8 @@ function scheduleScan(delay = 600) {
 // ---------- cloud GPU: optional, on the user's own Modal endpoint (see cloud/) ----------
 // Never automatic: a scan is sent only when the user presses "Cloud scan" and confirms.
 const CLOUD_KEY = 'pii-cloud-v1'
-const cloud = { url: '', token: '', ack: false, remember: true, busy: false, result: null, ctrl: null, t0: 0, tick: 0, error: '', msg: '', confirmed: false }
+// The token can spend money on the user's Modal account, so by default it lives only in this tab.
+const cloud = { url: '', token: '', ack: false, remember: false, busy: false, testing: false, result: null, ctrl: null, t0: 0, tick: 0, error: '', msg: '', confirmedFor: '' }
 try {
   const c = JSON.parse(localStorage.getItem(CLOUD_KEY) || sessionStorage.getItem(CLOUD_KEY) || '{}')
   for (const k of ['url', 'token', 'ack', 'remember']) if (k in c) cloud[k] = c[k]
@@ -186,6 +187,14 @@ function cloudProblem() {
   if (!cloud.ack) return 'Tick the box to confirm you understand the cost and privacy trade-off'
   return ''
 }
+// The reply decides what gets redacted, so only well-formed spans are kept.
+const CLOUD_SOURCES = new Set(['cloud-llm', 'cloud-gliner'])
+function cleanSpans(spans) {
+  if (!Array.isArray(spans)) return []
+  return spans.filter((sp) => sp && Number.isInteger(sp.start) && Number.isInteger(sp.end) && sp.start >= 0 && sp.start < sp.end &&
+    typeof sp.text === 'string' && typeof sp.cat === 'string')
+    .map((sp) => ({ start: sp.start, end: sp.end, text: sp.text, cat: CAT[sp.cat] ? sp.cat : 'ids', source: CLOUD_SOURCES.has(sp.source) ? sp.source : 'cloud-llm', score: typeof sp.score === 'number' ? sp.score : 0.8 }))
+}
 async function cloudFetch(path, body, signal) {
   let res
   try {
@@ -203,13 +212,17 @@ async function cloudFetch(path, body, signal) {
   return data
 }
 async function cloudTest() {
+  if (cloud.testing) return
   if (!cloudBase() || cloud.token.trim().length < 24) { cloud.msg = '<span class="bad">' + escHtml(cloudProblem()) + '</span>'; return cloudRender() }
-  cloud.msg = 'Checking…'; cloudRender()
+  cloud.testing = true; cloud.msg = 'Checking…'; cloudRender()
+  // the check never starts a GPU, so 30 s without an answer means something is wrong
+  const ctrl = new AbortController(), limit = setTimeout(() => ctrl.abort(), 30e3)
   try {
-    const r = await cloudFetch('/check')
-    cloud.msg = `<span class="ok">Connected.</span> ${escHtml(r.model || '')} on ${escHtml(r.gpu || 'GPU')}. The GPU was not started.`
-  } catch (e) { cloud.msg = '<span class="bad">' + escHtml(e.message) + '</span>' }
-  cloudRender()
+    const r = await cloudFetch('/check', {}, ctrl.signal)
+    cloud.msg = `<span class="ok">Connected.</span> ${escHtml(String(r?.model || ''))} on ${escHtml(String(r?.gpu || 'GPU'))}. The GPU was not started.`
+  } catch (e) {
+    cloud.msg = '<span class="bad">' + escHtml(ctrl.signal.aborted ? 'No answer after 30 seconds. Check the URL and that the app is deployed.' : e.message) + '</span>'
+  } finally { clearTimeout(limit); cloud.testing = false; cloudRender() }
 }
 async function cloudScan() {
   if (cloud.busy) { cloud.ctrl?.abort('cancel'); return }
@@ -217,8 +230,9 @@ async function cloudScan() {
   const problem = cloudProblem()
   if (problem) { toast(problem); $('cloudPanel').hidden = false; return }
   if (!text.trim()) return toast('Paste some text first')
-  if (!cloud.confirmed && !confirm(`Send this text (${text.length.toLocaleString()} characters) to ${new URL(cloudBase()).hostname} for a cloud scan?\n\nIt runs a GPU on your Modal account and is billed to it, usually a few cents.`)) return
-  cloud.confirmed = true // ask once per visit
+  const host = new URL(cloudBase()).hostname
+  if (cloud.confirmedFor !== host && !confirm(`Send this text (${text.length.toLocaleString()} characters) to ${host} for a cloud scan?\n\nIt runs a GPU on your Modal account and is billed to it, usually a few cents.`)) return
+  cloud.confirmedFor = host // ask once per visit and per server
   Object.assign(cloud, { busy: true, error: '', t0: performance.now(), ctrl: new AbortController() })
   const ctrl = cloud.ctrl
   const limit = setTimeout(() => ctrl.abort('timeout'), 10 * 60e3)
@@ -226,7 +240,7 @@ async function cloudScan() {
   cloudRender(); run()
   try {
     const r = await cloudFetch('/scan', { text, cats: cloudCats(), threshold: aiThreshold(), llm: true }, ctrl.signal)
-    cloud.result = { text, spans: r.spans || [], secs: (performance.now() - cloud.t0) / 1000, model: r.model }
+    cloud.result = { text, spans: cleanSpans(r?.spans), secs: (performance.now() - cloud.t0) / 1000, model: r?.model }
     toast(`Cloud scan done: ${cloud.result.spans.length} items`)
   } catch (e) {
     cloud.error = ctrl.signal.aborted ? (ctrl.signal.reason === 'timeout' ? 'Gave up after 10 minutes.' : 'Stopped waiting. The GPU may still finish the job and bill for it.') : e.message
@@ -279,6 +293,7 @@ function cloudRender() {
   const b = $('cloudScan')
   b.textContent = cloud.busy ? `Cancel cloud scan (${secs} s)` : 'Cloud scan (billed to Modal)'
   $('c-msg').innerHTML = cloud.msg
+  $('c-test').disabled = cloud.testing
 }
 
 // ---------- merge + redact ----------
